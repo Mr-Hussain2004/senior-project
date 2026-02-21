@@ -1,0 +1,57 @@
+name: senior
+description: "A new Flutter project."
+publish_to: 'none' 
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.7.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # --- UI Icons ---
+  cupertino_icons: ^1.0.8
+
+  # --- Firebase ---
+  firebase_core: ^3.0.0
+  firebase_auth: ^5.0.0
+  cloud_firestore: ^5.0.0
+  firebase_storage: ^12.0.0
+  http: ^1.1.0
+  pdf: ^3.10.4
+  printing: ^5.11.0
+  path_provider: ^2.1.1
+  share_plus: ^7.2.0
+  open_file: ^3.3.2
+  # --- State Management ---
+  provider: ^6.1.2
+  csv: ^6.0.0
+  # --- Location & Maps ---
+  geolocator: ^14.0.2      # تم توحيد الإصدار
+  flutter_map: ^6.0.0      # الخريطة
+  latlong2: ^0.9.0         # تم إصلاح مكانها (كانت داخل تعليق)
+  
+  # --- Background Service ---
+  flutter_background_service: ^5.0.0
+  flutter_local_notifications: ^17.0.0
+
+  # --- Media & Camera ---
+  image_picker: ^1.1.2
+  camera: ^0.11.0          # تم نقلها هنا (كانت في dev_dependencies خطأ)
+  signature: ^5.5.0
+  
+  # --- Utilities ---
+  url_launcher: ^6.3.0     # تم نقلها هنا (كانت في dev_dependencies خطأ)
+  intl: ^0.19.0            # تم نقلها هنا (تنسيق التواريخ)
+  fl_chart: ^0.66.0
+  firebase_messaging: ^15.2.10
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
