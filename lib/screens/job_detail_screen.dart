@@ -14,6 +14,9 @@ import 'package:flutter/foundation.dart'; // 👈 ضروري لعمل الشرط
 import '../models/job.dart';
 import '../providers/job_provider.dart';
 import '../components/service_selection_dialog.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class JobDetailScreen extends StatefulWidget {
   final Job job;
@@ -24,6 +27,8 @@ class JobDetailScreen extends StatefulWidget {
 }
 
 class _JobDetailScreenState extends State<JobDetailScreen> {
+  late stt.SpeechToText _speech;
+  bool _isListening = false;
   final TextEditingController _notesController = TextEditingController();
   final SignatureController _sigController = SignatureController(
     penStrokeWidth: 3,
@@ -38,6 +43,99 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   void initState() {
     super.initState();
     _notesController.text = widget.job.notes;
+    _speech = stt.SpeechToText();
+  }
+
+  // 🎤 1. دالة الاستماع للصوت وتحويله لنص
+  void _listen() async {
+    if (!_isListening) {
+      bool available = await _speech.initialize(
+        onStatus: (val) => print('onStatus: $val'),
+        onError: (val) => print('onError: $val'),
+      );
+      if (available) {
+        setState(() => _isListening = true);
+        _speech.listen(
+          localeId: 'ar_SA', // 👈 لدعم اللغة العربية بامتياز
+          onResult:
+              (val) => setState(() {
+                _notesController.text = val.recognizedWords;
+              }),
+        );
+      } else {
+        _showError("⚠️ الميكروفون غير متاح أو لا توجد صلاحية");
+      }
+    } else {
+      setState(() => _isListening = false);
+      _speech.stop();
+    }
+  }
+
+  // 🪄 2. دالة تحويل الكلام العامي لتقرير احترافي
+  Future<void> _formalizeNotesWithAI() async {
+    String rawText = _notesController.text;
+    if (rawText.trim().isEmpty) {
+      _showError("⚠️ يرجى التحدث أو كتابة ملاحظة أولاً");
+      return;
+    }
+
+    setState(() => _isProcessing = true);
+
+    // 🔑 ضع مفتاحك الخاص بـ Gemini هنا
+    const String apiKey = "AIzaSyCd68NjbzjCewoUkHDu6Xj--kjQT4KPzjI";
+
+    try {
+      // الرابط الجديد المستقر
+      final url = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$apiKey',
+      );
+
+      // هنا نعطي الأمر للذكاء الاصطناعي (الـ Prompt)
+      final prompt = '''
+      أنت مهندس صيانة محترف. 
+      اقرأ ملاحظة الفني المكتوبة بالعامية، وقم بإعادة صياغتها إلى "لغة عربية فصحى رسمية، احترافية، وموجزة" لتوضع في تقرير فاتورة للعميل.
+      اكتب النص المصاغ فقط بدون أي مقدمات أو إضافات.
+      الملاحظة: "$rawText"
+      ''';
+
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json; charset=utf-8'},
+        body: jsonEncode({
+          "contents": [
+            {
+              "parts": [
+                {"text": prompt},
+              ],
+            },
+          ],
+        }),
+      );
+
+      if (!mounted) return; // 🛑 حماية من الانهيار
+
+      if (response.statusCode == 200) {
+        final responseData = jsonDecode(response.body);
+        String responseText =
+            responseData['candidates'][0]['content']['parts'][0]['text'];
+
+        setState(() {
+          _notesController.text = responseText.trim();
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("✨ تم صياغة التقرير باحترافية!"),
+            backgroundColor: Colors.purple,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showError("حدث خطأ في الذكاء الاصطناعي");
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
   }
 
   // 🖨️ دالة طباعة الفاتورة
@@ -751,13 +849,54 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           "📝 ملاحظات الفني",
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
-        TextField(
-          controller: _notesController,
-          maxLines: 2,
-          decoration: const InputDecoration(
-            border: OutlineInputBorder(),
-            hintText: "أكتب ما تم إنجازه...",
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 1. حقل النص مع زر الميكروفون
+            Expanded(
+              child: TextField(
+                controller: _notesController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  hintText: "تحدث أو اكتب ما تم إنجازه...",
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _isListening ? Icons.mic : Icons.mic_none,
+                      color: _isListening ? Colors.red : Colors.grey,
+                      size: 28,
+                    ),
+                    onPressed: _listen,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+
+            // 2. الزر السحري للذكاء الاصطناعي 🪄
+            Column(
+              children: [
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.purple,
+                    shape: const CircleBorder(),
+                    padding: const EdgeInsets.all(12),
+                  ),
+                  onPressed: _isProcessing ? null : _formalizeNotesWithAI,
+                  child: const Icon(Icons.auto_awesome, color: Colors.white),
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  "تنسيق بـ AI",
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Colors.purple,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
         const SizedBox(height: 20),
 

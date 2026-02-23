@@ -32,16 +32,16 @@ dependencies:
   geolocator: ^14.0.2      # تم توحيد الإصدار
   flutter_map: ^6.0.0      # الخريطة
   latlong2: ^0.9.0         # تم إصلاح مكانها (كانت داخل تعليق)
-  
+  google_generative_ai: ^0.4.6
   # --- Background Service ---
   flutter_background_service: ^5.0.0
   flutter_local_notifications: ^17.0.0
-
+  flutter_map_cancellable_tile_provider: ^2.0.0
   # --- Media & Camera ---
   image_picker: ^1.1.2
   camera: ^0.11.0          # تم نقلها هنا (كانت في dev_dependencies خطأ)
   signature: ^5.5.0
-  
+  speech_to_text: ^6.6.1
   # --- Utilities ---
   url_launcher: ^6.3.0     # تم نقلها هنا (كانت في dev_dependencies خطأ)
   intl: ^0.19.0            # تم نقلها هنا (تنسيق التواريخ)

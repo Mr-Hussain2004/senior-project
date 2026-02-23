@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_map/flutter_map.dart'; // مكتبة الخرائط
 import 'package:latlong2/latlong.dart'; // للإحداثيات
+import 'package:flutter_map_cancellable_tile_provider/flutter_map_cancellable_tile_provider.dart';
 
 class LiveMapScreen extends StatefulWidget {
   const LiveMapScreen({super.key});
@@ -33,6 +34,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.example.app',
+                tileProvider: CancellableNetworkTileProvider(),
               ),
 
               // طبقة العلامات (Markers) التي تمثل الفنيين

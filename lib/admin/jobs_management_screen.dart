@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http; // 🌐 للاتصال بسيرفر ا�
 import 'dart:convert'; // 🔣 لتحويل البيانات إلى JSON
 // ✅ استدعاء ملف الخريطة
 import 'package:senior/location_picker.dart';
+import 'package:google_generative_ai/google_generative_ai.dart';
 
 // ✅ (جديد) استدعاء المودل وصفحة التفاصيل
 import '../models/job.dart';
@@ -38,7 +39,8 @@ class _JobsManagementScreenState extends State<JobsManagementScreen>
   final _titleController = TextEditingController();
   final _customerNameController = TextEditingController();
   final _phoneController = TextEditingController();
-
+  // 🤖 متحكم الذكاء الاصطناعي
+  final _whatsappController = TextEditingController();
   // 📍 تفاصيل العنوان
   final _areaController = TextEditingController();
   final _blockController = TextEditingController();
@@ -73,6 +75,7 @@ class _JobsManagementScreenState extends State<JobsManagementScreen>
     _latController.dispose();
     _lngController.dispose();
     super.dispose();
+    _whatsappController.dispose();
   }
 
   // ---------------------------------------------------------
@@ -238,6 +241,141 @@ class _JobsManagementScreenState extends State<JobsManagementScreen>
     }
   }
 
+  // 🧠 دالة الذكاء الاصطناعي (الطريقة المباشرة والمضمونة 100% باستخدام http)
+  // 🧠 دالة الذكاء الاصطناعي (النسخة المستقرة V1)
+  // 🧠 دالة الذكاء الاصطناعي (التركيبة الذهبية والمضمونة)
+  // 🧠 دالة الذكاء الاصطناعي (النسخة المحمية من الانهيار)
+  Future<void> _extractDataWithAI(
+    String whatsappMessage,
+    Function setDialogState,
+  ) async {
+    if (whatsappMessage.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("⚠️ الرجاء لصق رسالة أولاً")),
+      );
+      return;
+    }
+
+    // 🔑 المفتاح الخاص بك (تم التأكد منه)
+    const String apiKey = "AIzaSyCd68NjbzjCewoUkHDu6Xj--kjQT4KPzjI";
+
+    setDialogState(() => _isCalculating = true);
+
+    try {
+      // 🚀 استخدمنا الإصدار المستقر v1 مع الموديل المتوفر في حسابك
+      // الرابط الجديد المستقر
+      final url = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$apiKey',
+      );
+
+      final prompt = '''
+      أنت مساعد ذكي متخصص في تحليل رسائل الصيانة.
+      اقرأ الرسالة التالية واستخرج البيانات المطلوبة بصيغة JSON فقط.
+      إذا كان هناك حقل غير موجود في الرسالة، اتركه نصاً فارغاً "".
+      
+      الرسالة: "$whatsappMessage"
+      ''';
+
+      final response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          // أحياناً يتطلب الويب إضافات معينة لكسر حماية CORS
+        },
+        body: jsonEncode({
+          "contents": [
+            {
+              "parts": [
+                {"text": prompt},
+              ],
+            },
+          ],
+          "generationConfig": {
+            "responseMimeType": "application/json",
+            "responseSchema": {
+              "type": "OBJECT",
+              "properties": {
+                "title": {"type": "STRING"},
+                "customerName": {"type": "STRING"},
+                "phone": {"type": "STRING"},
+                "area": {"type": "STRING"},
+                "block": {"type": "STRING"},
+                "road": {"type": "STRING"},
+                "house": {"type": "STRING"},
+              },
+            },
+          },
+        }),
+      );
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        final responseData = jsonDecode(response.body);
+
+        // التحقق من وجود بيانات في الرد
+        if (responseData['candidates'] != null &&
+            responseData['candidates'].isNotEmpty) {
+          String responseText =
+              responseData['candidates'][0]['content']['parts'][0]['text'];
+          Map<String, dynamic> data = jsonDecode(responseText);
+
+          setDialogState(() {
+            _titleController.text = data['title']?.toString() ?? "";
+            _customerNameController.text =
+                data['customerName']?.toString() ?? "";
+            _phoneController.text = data['phone']?.toString() ?? "";
+            _areaController.text = data['area']?.toString() ?? "";
+            _blockController.text = data['block']?.toString() ?? "";
+            _roadController.text = data['road']?.toString() ?? "";
+            _houseController.text = data['house']?.toString() ?? "";
+          });
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("✨ تم استخراج البيانات كالسحر!"),
+              backgroundColor: Colors.purple,
+            ),
+          );
+        }
+      } else {
+        // 💡 إظهار نافذة منبثقة تشرح الخطأ بدلاً من الشريط الأحمر
+        _showErrorDialog(
+          "خطأ من سيرفر جوجل (${response.statusCode})",
+          response.body,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showErrorDialog(
+        "فشل الاتصال",
+        "تأكد من اتصال الإنترنت أو صلاحيات المتصفح.\nالخطأ: $e",
+      );
+    } finally {
+      if (mounted) {
+        setDialogState(() => _isCalculating = false);
+      }
+    }
+  }
+
+  // 🛡️ دالة مساعدة لإظهار تنبيهات الخطأ بشكل واضح
+  void _showErrorDialog(String title, String message) {
+    showDialog(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: Text(title, style: const TextStyle(color: Colors.red)),
+            content: SingleChildScrollView(child: Text(message)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text("حسناً"),
+              ),
+            ],
+          ),
+    );
+  }
+
   // ---------------------------------------------------------
   // 💾 4. دالة إضافة المهمة
   // ---------------------------------------------------------
@@ -347,6 +485,8 @@ class _JobsManagementScreenState extends State<JobsManagementScreen>
     }
   }
 
+  // دالة الذكاء الاصطناعي لاستخراج البيانات
+
   // ---------------------------------------------------------
   // 🧹 5. دالة مسح الحقول
   // ---------------------------------------------------------
@@ -383,6 +523,89 @@ class _JobsManagementScreenState extends State<JobsManagementScreen>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        // 🤖 1️⃣ قسم الذكاء الاصطناعي (AI Assistant)
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          margin: const EdgeInsets.only(bottom: 15),
+                          decoration: BoxDecoration(
+                            color: Colors.purple.withOpacity(0.05),
+                            border: Border.all(
+                              color: Colors.purple.withOpacity(0.3),
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(
+                                    Icons.auto_awesome,
+                                    color: Colors.purple,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    "المساعد الذكي (AI)",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.purple,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _whatsappController,
+                                maxLines: 3,
+                                decoration: const InputDecoration(
+                                  labelText:
+                                      "الصق رسالة العميل هنا (مثال: سلام عندي مكيف خربان في مدينة عيسى...)",
+                                  border: OutlineInputBorder(),
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.purple,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  onPressed:
+                                      _isCalculating
+                                          ? null
+                                          : () => _extractDataWithAI(
+                                            _whatsappController.text,
+                                            setDialogState,
+                                          ),
+                                  icon:
+                                      _isCalculating
+                                          ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              color: Colors.white,
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                          : const Icon(Icons.flash_on),
+                                  label: Text(
+                                    _isCalculating
+                                        ? "جاري التحليل..."
+                                        : "تعبئة الحقول تلقائياً ✨",
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(
+                          height: 20,
+                          thickness: 2,
+                        ), // فاصل بين الذكاء الاصطناعي والإدخال اليدوي
                         // 1️⃣ تصنيف المشكلة (القائمة المنسدلة)
                         DropdownButtonFormField<String>(
                           value: _selectedCategory,

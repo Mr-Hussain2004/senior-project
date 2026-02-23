@@ -243,8 +243,15 @@ class _JobListPageState extends State<JobListPage> {
         final filteredJobs =
             jobs.where((job) {
               final query = _searchQuery.toLowerCase();
-              return job.title.toLowerCase().contains(query) ||
+              bool matchesSearch =
+                  job.title.toLowerCase().contains(query) ||
                   job.customerName.toLowerCase().contains(query);
+
+              // ✅ الشرط الجديد: التأكد من أن المهمة ليست مكتملة
+              bool isNotCompleted = job.status != 'Completed';
+
+              // إرجاع المهمة فقط إذا كانت تطابق البحث وليست مكتملة
+              return matchesSearch && isNotCompleted;
             }).toList();
 
         return Scaffold(
